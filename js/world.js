@@ -901,6 +901,24 @@ export class AlpineWorld {
     }
   }
 
+  _getSoftCircleTexture() {
+    if (this._softCircleTex) return this._softCircleTex;
+    const size = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.4, 'rgba(255,255,255,0.65)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    const tex = new THREE.CanvasTexture(canvas);
+    this._softCircleTex = tex;
+    return tex;
+  }
+
   _buildSnowSystem(map) {
     const count = this.snowBaseCount;
     const positions = new Float32Array(count * 3);
@@ -915,9 +933,10 @@ export class AlpineWorld {
 
     const mat = new THREE.PointsMaterial({
       color: map.id === 'nightpark' ? 0xddeaff : 0xffffff,
-      size: map.id === 'whistler' ? 0.55 : 0.42,
+      map: this._getSoftCircleTexture(),
+      size: map.id === 'whistler' ? 0.52 : 0.38,
       transparent: true,
-      opacity: map.id === 'whistler' ? 0.82 : 0.68,
+      opacity: map.id === 'whistler' ? 0.78 : 0.62,
       depthWrite: false
     });
 
@@ -940,9 +959,10 @@ export class AlpineWorld {
     geo.setAttribute('position', new THREE.BufferAttribute(this.sprayPositions, 3));
     const mat = new THREE.PointsMaterial({
       color: 0xffffff,
-      size: 0.72,
+      map: this._getSoftCircleTexture(),
+      size: 0.48,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.38,
       depthWrite: false
     });
 
@@ -1203,9 +1223,10 @@ export class AlpineWorld {
     geo.setAttribute('position', new THREE.BufferAttribute(this.trackPositions, 3));
     const mat = new THREE.PointsMaterial({
       color: 0x9ab4cc,
+      map: this._getSoftCircleTexture(),
       size: 0.42,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.42,
       depthWrite: false
     });
     this.trackPoints = new THREE.Points(geo, mat);
