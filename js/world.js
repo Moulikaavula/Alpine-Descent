@@ -233,7 +233,11 @@ export class AlpineWorld {
     this._buildFinishBanner(map);
     this._buildFloodlights(map);
 
-    // Particles
+    // Particles & Atmosphere
+    this._buildSunRays();
+    this._buildGlacialLake(map);
+    this._buildClouds(map);
+    this._buildSkiTracks();
     this._buildSnowSystem(map);
     this._buildSprayPool();
 
@@ -292,6 +296,14 @@ export class AlpineWorld {
     if (this.sunSprite) {
       this.sunSprite.userData.dir.copy(sunDir);
       this.sunSprite.visible = sunElev > -0.15;
+    }
+    if (this.sunRaysGroup) {
+      this.sunRaysGroup.visible = sunElev > 0.02;
+      const rayOpacity = THREE.MathUtils.clamp(dayFactor * 0.22 + duskFactor * 0.14, 0, 0.26);
+      for (const ray of this.sunRaysGroup.children) {
+        ray.material.opacity = rayOpacity;
+        ray.material.color.copy(activeColor);
+      }
     }
     if (this.moonSprite) {
       this.moonSprite.userData.dir.copy(moonDir);
@@ -670,10 +682,9 @@ export class AlpineWorld {
     const mat = new THREE.MeshStandardMaterial({
       color: 0x67707a,
       map: this.textures.rock,
-      roughness: 0.9,
-      flatShading: true
+      roughness: 0.9
     });
-    const geo = new THREE.DodecahedronGeometry(0.95, 0);
+    const geo = new THREE.DodecahedronGeometry(0.95, 3);
     for (const r of rocks) {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(r.x, r.y + r.scale * 0.2, r.z);
@@ -736,7 +747,7 @@ export class AlpineWorld {
         box.receiveShadow = true;
         g.add(box);
       } else {
-        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, r.length, 8), metalMat);
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, r.length, 16), metalMat);
         bar.rotation.x = Math.PI / 2;
         bar.position.y = r.height;
         bar.castShadow = true;
@@ -754,7 +765,7 @@ export class AlpineWorld {
   }
 
   _buildGates(gates) {
-    const poleGeo = new THREE.CylinderGeometry(0.08, 0.08, 3.2, 6);
+    const poleGeo = new THREE.CylinderGeometry(0.08, 0.08, 3.2, 16);
     const flagGeo = new THREE.PlaneGeometry(0.95, 0.65);
     const redMat = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.5, side: THREE.DoubleSide });
     const blueMat = new THREE.MeshStandardMaterial({ color: 0x1d70b8, roughness: 0.5, side: THREE.DoubleSide });
@@ -783,7 +794,7 @@ export class AlpineWorld {
       const g = new THREE.Group();
       g.position.set(t.x, t.y, t.z);
 
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 16, 8), steelMat);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 16, 16), steelMat);
       mast.position.y = 7.5;
       mast.castShadow = true;
       g.add(mast);
@@ -854,7 +865,7 @@ export class AlpineWorld {
     });
 
     for (const side of [-12, 12]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 9, 8), poleMat);
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 9, 16), poleMat);
       p.position.set(fx + side, fy + 4.2, fz);
       this.mapGroup.add(p);
     }
@@ -873,7 +884,7 @@ export class AlpineWorld {
       const x = getRunCenterX(map.id, z) + side * 24;
       const y = getTerrainHeight(map.id, x, z);
 
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 15, 6), poleMat);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 15, 16), poleMat);
       pole.position.set(x, y + 7.5, z);
       this.mapGroup.add(pole);
 
@@ -999,6 +1010,65 @@ export class AlpineWorld {
       this.snowPoints.geometry.attributes.position.needsUpdate = true;
     }
 
+    // Sun rays track sun direction
+    if (this.sunRaysGroup && this.sunSprite) {
+      const d = this.sunSprite.userData.dir;
+      this.sunRaysGroup.position.set(skierPos.x + d.x * 950, skierPos.y + d.y * 950, skierPos.z + d.z * 950);
+      this.sunRaysGroup.lookAt(skierPos.x, skierPos.y + 8, skierPos.z);
+    }
+
+    // Animated glacial lake shimmer + water splash when near/crossing water
+    if (this.lakeMesh) {
+      this._lakeTime = (this._lakeTime || 0) + dt;
+      this.lakeMesh.material.roughness = 0.06 + 0.03 * Math.sin(this._lakeTime * 2.4);
+      const dx = skierPos.x - this.lakeMesh.position.x;
+      const dz = skierPos.z - this.lakeMesh.position.z;
+      const distSq = dx * dx + dz * dz;
+      const r = this.lakeMesh.userData.radius || 46;
+      if (distSq < r * r && Math.abs(skierPos.y - this.lakeMesh.position.y) < 3.5 && this.sprayPoints) {
+        for (let e = 0; e < 8; e++) {
+          const i = this.sprayCursor;
+          this.sprayCursor = (this.sprayCursor + 1) % this.sprayMax;
+          const idx = i * 3;
+          this.sprayPositions[idx] = skierPos.x + (Math.random() - 0.5) * 2.2;
+          this.sprayPositions[idx + 1] = this.lakeMesh.position.y + 0.2;
+          this.sprayPositions[idx + 2] = skierPos.z + (Math.random() - 0.5) * 2.2;
+          this.sprayVelocities[idx] = (Math.random() - 0.5) * 7.5;
+          this.sprayVelocities[idx + 1] = 4.5 + Math.random() * 5.0;
+          this.sprayVelocities[idx + 2] = (Math.random() - 0.5) * 7.5;
+          this.sprayLife[i] = 0.65 + Math.random() * 0.35;
+        }
+      }
+    }
+
+    // Drifting clouds
+    if (this.cloudsGroup) {
+      for (const c of this.cloudsGroup.children) {
+        c.position.x += (c.userData.speed || 2.5) * dt;
+        if (c.position.x > 650) c.position.x = -650;
+      }
+    }
+
+    // Real-time carved dual ski tracks
+    if (this.trackPoints && isGrounded && skierVel && surfaceType !== 'rock') {
+      const spd = Math.hypot(skierVel.x || 0, skierVel.z || 0);
+      if (spd > 2.5) {
+        const nx = -(skierVel.z || 0) / spd;
+        const nz = (skierVel.x || 0) / spd;
+        const halfStance = 0.22;
+        const yOff = 0.08;
+        for (const side of [-1, 1]) {
+          const i = this.trackCursor;
+          this.trackCursor = (this.trackCursor + 1) % this.trackMax;
+          const idx = i * 3;
+          this.trackPositions[idx] = skierPos.x + nx * halfStance * side;
+          this.trackPositions[idx + 1] = skierPos.y + yOff;
+          this.trackPositions[idx + 2] = skierPos.z + nz * halfStance * side;
+        }
+        this.trackPoints.geometry.attributes.position.needsUpdate = true;
+      }
+    }
+
     // Powder spray emission
     if (this.sprayPoints && skierVel) {
       const speed = Math.hypot(skierVel.x || 0, skierVel.z || 0);
@@ -1034,6 +1104,113 @@ export class AlpineWorld {
       }
       this.sprayPoints.geometry.attributes.position.needsUpdate = true;
     }
+  }
+
+  _buildSunRays() {
+    const group = new THREE.Group();
+    const rayGeo = new THREE.ConeGeometry(28, 720, 12, 1, true);
+    rayGeo.translate(0, -360, 0);
+    rayGeo.rotateX(Math.PI / 2);
+
+    const offsets = [
+      { rx: 0, ry: 0, sx: 1.4, sy: 1.4 },
+      { rx: 0.14, ry: 0.08, sx: 0.9, sy: 0.9 },
+      { rx: -0.12, ry: 0.1, sx: 1.0, sy: 1.0 },
+      { rx: 0.08, ry: -0.14, sx: 0.75, sy: 0.75 },
+      { rx: -0.15, ry: -0.09, sx: 1.15, sy: 1.15 }
+    ];
+    for (const o of offsets) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xfff0cc,
+        transparent: true,
+        opacity: 0.16,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const beam = new THREE.Mesh(rayGeo, mat);
+      beam.rotation.set(o.rx, o.ry, 0);
+      beam.scale.set(o.sx, o.sy, 1);
+      group.add(beam);
+    }
+    this.sunRaysGroup = group;
+    this.mapGroup.add(group);
+  }
+
+  _buildGlacialLake(map) {
+    const lz = -Math.round(map.length * 0.72);
+    const lx = getRunCenterX(map.id, lz) + 52;
+    const ly = getTerrainHeight(map.id, lx, lz) - 0.6;
+    const radius = 48;
+
+    const lakeGeo = new THREE.CircleGeometry(radius, 48);
+    lakeGeo.rotateX(-Math.PI / 2);
+    const lakeMat = new THREE.MeshStandardMaterial({
+      color: map.id === 'nightpark' ? 0x102847 : map.id === 'alpenglow' ? 0x3f6d91 : 0x1e7ab3,
+      roughness: 0.08,
+      metalness: 0.78,
+      transparent: true,
+      opacity: 0.88
+    });
+    const lake = new THREE.Mesh(lakeGeo, lakeMat);
+    lake.position.set(lx, ly, lz);
+    lake.userData.radius = radius;
+    lake.receiveShadow = true;
+    this.lakeMesh = lake;
+    this.mapGroup.add(lake);
+  }
+
+  _buildClouds(map) {
+    const group = new THREE.Group();
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: map.id === 'alpenglow' ? 0xffcdb2 : map.id === 'nightpark' ? 0x263859 : 0xffffff,
+      roughness: 0.95,
+      metalness: 0,
+      transparent: true,
+      opacity: map.id === 'nightpark' ? 0.35 : 0.78,
+      depthWrite: false
+    });
+    const puffGeo = new THREE.SphereGeometry(1, 14, 10);
+    for (let i = 0; i < 16; i++) {
+      const cluster = new THREE.Group();
+      const puffs = 3 + (i % 3);
+      for (let p = 0; p < puffs; p++) {
+        const m = new THREE.Mesh(puffGeo, cloudMat);
+        m.position.set((p - 1.5) * 26, (p % 2) * 8, (p % 3 - 1) * 14);
+        m.scale.set(28 + (p * 7) % 14, 12 + (p * 3) % 6, 20 + (p * 5) % 10);
+        cluster.add(m);
+      }
+      cluster.position.set(
+        -550 + ((i * 197) % 1100),
+        460 + (i % 4) * 38,
+        -150 - (i * 75)
+      );
+      cluster.userData.speed = 1.8 + (i % 4) * 0.9;
+      group.add(cluster);
+    }
+    this.cloudsGroup = group;
+    this.mapGroup.add(group);
+  }
+
+  _buildSkiTracks() {
+    this.trackMax = 1600;
+    this.trackCursor = 0;
+    this.trackPositions = new Float32Array(this.trackMax * 3);
+    for (let i = 0; i < this.trackMax; i++) {
+      this.trackPositions[i * 3 + 1] = -9999;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.trackPositions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0x9ab4cc,
+      size: 0.42,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false
+    });
+    this.trackPoints = new THREE.Points(geo, mat);
+    this.trackPoints.frustumCulled = false;
+    this.mapGroup.add(this.trackPoints);
   }
 
   dispose() {
