@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Alpine Descent — 3D Ski Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Full-viewport 3D Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Active Gameplay HUD -->
+  <div id="hud" class="hud hidden" aria-live="polite">
+    <!-- Top-Left: Map Info, Altitude & Progress -->
+    <div class="hud-top-left">
+      <div class="glass-card hud-map-card">
+        <div class="hud-map-header">
+          <span id="hud-map-name" class="hud-map-name">Matterhorn Ridge</span>
+          <span id="hud-altitude" class="hud-altitude mono">3,420 m</span>
+        </div>
+        <div class="progress-track" aria-label="Course progress">
+          <div id="hud-progress-fill" class="progress-fill" style="width: 0%;"></div>
+        </div>
+        <div class="hud-progress-meta">
+          <span>SUMMIT</span>
+          <span id="hud-progress-pct" class="mono">0%</span>
+          <span>BASE</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Right: Score, Combo, FPS, Pause & Settings -->
+    <div class="hud-top-right">
+      <div class="glass-card hud-score-card">
+        <div class="score-block">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-score-value mono">0</span>
+        </div>
+        <div id="hud-combo" class="combo-badge hidden">
+          <span id="hud-combo-value" class="mono">x1</span>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <span id="hud-fps" class="glass-chip mono hidden" title="Frames per second">60 FPS</span>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio" aria-label="Toggle Audio">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path class="audio-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path class="audio-wave" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+        <button id="btn-settings" class="icon-btn" type="button" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause (Esc)" aria-label="Pause">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="8" y1="5" x2="8" y2="19"></line>
+            <line x1="16" y1="5" x2="16" y2="19"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Center: Trick Callout, Air Time & Status Banners -->
+    <div class="hud-center">
+      <div id="trick-popup" class="trick-popup hidden">
+        <div id="trick-name" class="trick-name">BACKFLIP 360</div>
+        <div id="trick-meta" class="trick-meta mono">+850 • 1.8s AIR</div>
+      </div>
+      <div id="status-banner" class="status-banner hidden">
+        <span id="status-banner-text">CRASHED!</span>
+        <span id="status-banner-sub" class="status-banner-sub">Press R to restart</span>
+      </div>
+    </div>
+
+    <!-- Bottom-Left: Speedometer, Surface Badge, Camera Toggle -->
+    <div class="hud-bottom-left">
+      <div class="glass-card hud-speed-card">
+        <div class="speed-display">
+          <span id="hud-speed" class="speed-value mono">0</span>
+          <span class="speed-unit">KM/H</span>
+        </div>
+        <div class="speed-meta">
+          <span id="hud-surface" class="surface-badge surface-groomed">GROOMED</span>
+          <button id="btn-camera" class="cam-btn" type="button" title="Switch Camera (C)">
+            <span id="hud-camera-label">CHASE</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right: Controls Hint (Desktop) & Touch Controls (Mobile) -->
+    <div class="hud-bottom-right">
+      <div class="glass-card controls-hint">
+        <span><kbd>A</kbd><kbd>D</kbd> Carve</span>
+        <span><kbd>W</kbd> Tuck</span>
+        <span><kbd>Space</kbd> Jump</span>
+        <span><kbd>Shift</kbd> Grab</span>
+        <span><kbd>Q</kbd><kbd>E</kbd> Spin</span>
+        <span><kbd>C</kbd> Cam</span>
+        <span><kbd>R</kbd> Reset</span>
+      </div>
+
+      <div id="touch-controls" class="touch-controls" aria-label="Touch controls">
+        <div class="touch-cluster touch-left">
+          <button class="touch-btn" data-control="left" type="button" aria-label="Turn left">◀</button>
+          <button class="touch-btn" data-control="right" type="button" aria-label="Turn right">▶</button>
+        </div>
+        <div class="touch-cluster touch-right">
+          <button class="touch-btn touch-accent" data-control="jump" type="button" aria-label="Jump">JUMP</button>
+          <button class="touch-btn" data-control="tuck" type="button" aria-label="Tuck">TUCK</button>
+          <button class="touch-btn" data-control="grab" type="button" aria-label="Grab">GRAB</button>
+          <button class="touch-btn" data-control="flip" type="button" aria-label="Flip">FLIP</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title / Menu Overlay -->
+  <div id="menu-overlay" class="overlay">
+    <div class="menu-shell">
+      <header class="menu-header">
+        <div class="brand-badge">FREE-RIDE 3D</div>
+        <h1 class="game-title">ALPINE DESCENT</h1>
+        <p class="game-subtitle">Carve high-alpine ridges, launch backcountry kickers, and stomp big-air combos.</p>
+      </header>
+
+      <section class="menu-section">
+        <div class="section-label">SELECT MOUNTAIN</div>
+        <div id="map-list" class="map-grid">
+          <!-- Populated dynamically by main.js -->
+        </div>
+      </section>
+
+      <footer class="menu-footer">
+        <div class="quick-graphics">
+          <span class="section-label-inline">GRAPHICS</span>
+          <div class="preset-pills" id="menu-preset-pills">
+            <button type="button" class="pill-btn" data-preset="low">Low</button>
+            <button type="button" class="pill-btn" data-preset="medium">Med</button>
+            <button type="button" class="pill-btn" data-preset="high">High</button>
+            <button type="button" class="pill-btn active" data-preset="ultra">Ultra</button>
+          </div>
+          <button id="menu-settings-btn" class="ghost-btn" type="button">Settings</button>
+        </div>
+        <button id="play-btn" class="primary-btn" type="button">
+          <span>PLAY</span>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+            <polygon points="6 4 20 12 6 20 6 4"></polygon>
+          </svg>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="overlay overlay-dim hidden">
+    <div class="modal-card">
+      <div class="modal-eyebrow">PAUSED</div>
+      <h2 class="modal-title">Take a Breather</h2>
+      <div class="modal-actions">
+        <button id="pause-resume-btn" class="primary-btn full-width" type="button">Resume</button>
+        <button id="pause-restart-btn" class="secondary-btn full-width" type="button">Restart Run</button>
+        <button id="pause-settings-btn" class="secondary-btn full-width" type="button">Graphics &amp; Audio</button>
+        <button id="pause-menu-btn" class="ghost-btn full-width" type="button">Map Select</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Run Complete / Finish Overlay -->
+  <div id="finish-overlay" class="overlay overlay-dim hidden">
+    <div class="modal-card finish-card">
+      <div class="modal-eyebrow accent">RUN COMPLETE</div>
+      <h2 id="finish-map-name" class="modal-title">Matterhorn Ridge</h2>
+      <div class="finish-stats">
+        <div class="stat-box">
+          <span class="stat-label">FINAL SCORE</span>
+          <span id="finish-score" class="stat-value mono accent">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">BEST SCORE</span>
+          <span id="finish-best" class="stat-value mono">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">TOP SPEED</span>
+          <span id="finish-speed" class="stat-value mono">0 km/h</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">TRICKS</span>
+          <span id="finish-tricks" class="stat-value mono">0</span>
+        </div>
+      </div>
+      <div class="modal-actions row">
+        <button id="finish-restart-btn" class="secondary-btn" type="button">Restart</button>
+        <button id="finish-next-btn" class="primary-btn" type="button">Next Map</button>
+        <button id="finish-menu-btn" class="ghost-btn" type="button">Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Graphics & Audio Settings Panel -->
+  <div id="settings-panel" class="overlay overlay-dim hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card settings-card">
+      <div class="settings-header">
+        <div>
+          <div class="modal-eyebrow">PREFERENCES</div>
+          <h2 id="settings-title" class="modal-title">Graphics &amp; Audio</h2>
+        </div>
+        <button id="settings-close-btn" class="icon-btn" type="button" aria-label="Close settings">✕</button>
+      </div>
+
+      <div class="settings-body">
+        <div class="setting-row">
+          <label for="setting-preset">Preset</label>
+          <select id="setting-preset" class="glass-select">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="ultra" selected>Ultra</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <label for="setting-shadows">Shadow Quality</label>
+          <select id="setting-shadows" class="glass-select">
+            <option value="off">Off</option>
+            <option value="low">Low (1024)</option>
+            <option value="medium">Medium (2048)</option>
+            <option value="high">High (2048+)</option>
+            <option value="ultra" selected>Ultra (4K)</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <label for="setting-time-of-day">Time of Day <span id="setting-time-of-day-val" class="mono muted">13:30</span></label>
+          <input id="setting-time-of-day" type="range" min="0" max="24" step="0.25" value="13.5" class="glass-range" />
+          <div class="preset-pills time-preset-pills" id="time-preset-pills">
+            <button type="button" class="pill-btn" data-time="6.5">Dawn</button>
+            <button type="button" class="pill-btn active" data-time="13">Noon</button>
+            <button type="button" class="pill-btn" data-time="18.2">Sunset</button>
+            <button type="button" class="pill-btn" data-time="23">Night</button>
+          </div>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <label for="setting-auto-cycle">Auto Day/Night Cycle</label>
+          <label class="switch">
+            <input id="setting-auto-cycle" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <label for="setting-draw-distance">Draw Distance <span id="setting-draw-distance-val" class="mono muted">900m</span></label>
+          <input id="setting-draw-distance" type="range" min="350" max="1500" step="50" value="900" class="glass-range" />
+        </div>
+
+        <div class="setting-row">
+          <label for="setting-snow">Snow Particles <span id="setting-snow-val" class="mono muted">1200</span></label>
+          <input id="setting-snow" type="range" min="0" max="2500" step="100" value="1200" class="glass-range" />
+        </div>
+
+        <div class="setting-row toggle-row">
+          <label for="setting-pixel-ratio">High-DPI / AA</label>
+          <label class="switch">
+            <input id="setting-pixel-ratio" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <label for="setting-fps">Show FPS Counter</label>
+          <label class="switch">
+            <input id="setting-fps" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <label for="setting-mute">Mute Audio</label>
+          <label class="switch">
+            <input id="setting-mute" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="settings-done-btn" class="primary-btn full-width" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
