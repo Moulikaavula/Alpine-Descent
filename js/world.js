@@ -466,33 +466,46 @@ export class AlpineWorld {
   _buildPeakRing(map) {
     const group = new THREE.Group();
     const peakMat = new THREE.MeshStandardMaterial({
-      color: map.id === 'alpenglow' ? 0x6e5c68 : 0x5d6c7d,
-      roughness: 0.92,
-      flatShading: true
+      color: map.id === 'alpenglow' ? 0x8a727e : 0x7e92a8,
+      roughness: 0.88,
+      metalness: 0.04,
+      fog: true
     });
     const capMat = new THREE.MeshStandardMaterial({
       color: map.snowTint,
-      roughness: 0.78,
-      flatShading: true
+      roughness: 0.65,
+      metalness: 0.05,
+      fog: true
     });
-    const peakGeo = new THREE.ConeGeometry(160, 420, 6);
-    const capGeo = new THREE.ConeGeometry(75, 170, 6);
+    const peakGeo = new THREE.ConeGeometry(210, 460, 18, 4);
+    const pPos = peakGeo.attributes.position;
+    for (let i = 0; i < pPos.count; i++) {
+      const vx = pPos.getX(i);
+      const vy = pPos.getY(i);
+      const vz = pPos.getZ(i);
+      const ridge = 1 + 0.14 * Math.sin(Math.atan2(vz, vx) * 5 + vy * 0.01);
+      pPos.setX(i, vx * ridge);
+      pPos.setZ(i, vz * ridge);
+    }
+    peakGeo.computeVertexNormals();
 
-    const ringCount = 16;
+    const capGeo = new THREE.ConeGeometry(92, 185, 18, 2);
+
+    const ringCount = 18;
     for (let i = 0; i < ringCount; i++) {
       const a = (i / ringCount) * Math.PI * 2;
-      const dist = 1150 + (i % 3) * 140;
-      const hScale = 0.75 + ((i * 37) % 10) * 0.08;
+      const dist = 1220 + (i % 3) * 140;
+      const hScale = 0.78 + ((i * 37) % 10) * 0.08;
       const g = new THREE.Group();
       g.position.set(Math.cos(a) * dist, -120, Math.sin(a) * dist);
-      g.scale.set(1.1 + (i % 2) * 0.35, hScale, 1.0 + (i % 3) * 0.25);
+      g.scale.set(1.15 + (i % 2) * 0.35, hScale, 1.0 + (i % 3) * 0.25);
 
       const p = new THREE.Mesh(peakGeo, peakMat);
-      p.position.y = 180;
+      p.position.y = 190;
       g.add(p);
 
       const c = new THREE.Mesh(capGeo, capMat);
-      c.position.y = 315;
+      c.position.y = 330;
       g.add(c);
 
       group.add(g);
@@ -530,8 +543,8 @@ export class AlpineWorld {
   _buildTerrain(map) {
     const width = 260;
     const length = map.length + 120;
-    const segX = 110;
-    const segZ = 240;
+    const segX = 180;
+    const segZ = 340;
 
     const geo = new THREE.PlaneGeometry(width, length, segX, segZ);
     geo.rotateX(-Math.PI / 2);
@@ -588,13 +601,12 @@ export class AlpineWorld {
 
   _buildCliffs(cliffs, map) {
     const rockMat = new THREE.MeshStandardMaterial({
-      color: map.id === 'alpenglow' ? 0x6a5554 : 0x5d6672,
+      color: map.id === 'alpenglow' ? 0x7c6362 : 0x6c7785,
       map: this.textures.rock,
-      roughness: 0.92,
-      metalness: 0.06,
-      flatShading: true
+      roughness: 0.9,
+      metalness: 0.05
     });
-    const baseGeo = new THREE.DodecahedronGeometry(1, 1);
+    const baseGeo = new THREE.DodecahedronGeometry(1, 3);
 
     for (const c of cliffs) {
       const m = new THREE.Mesh(baseGeo, rockMat);
@@ -610,14 +622,14 @@ export class AlpineWorld {
   _buildTrees(trees, map) {
     const trunkMat = new THREE.MeshStandardMaterial({ map: this.textures.bark, roughness: 0.95 });
     const leafColor = map.id === 'nightpark' ? 0x182b24 : map.id === 'whistler' ? 0x1e3f32 : 0x204736;
-    const leafMat = new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.85, flatShading: true });
-    const snowCapMat = new THREE.MeshStandardMaterial({ color: map.snowTint, roughness: 0.72, flatShading: true });
+    const leafMat = new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.82 });
+    const snowCapMat = new THREE.MeshStandardMaterial({ color: map.snowTint, roughness: 0.68 });
 
-    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 3.2, 6);
-    const cone1 = new THREE.ConeGeometry(2.8, 4.4, 7);
-    const cone2 = new THREE.ConeGeometry(2.2, 3.8, 7);
-    const cone3 = new THREE.ConeGeometry(1.45, 3.0, 7);
-    const capGeo = new THREE.ConeGeometry(1.5, 1.1, 7);
+    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 3.2, 12);
+    const cone1 = new THREE.ConeGeometry(2.8, 4.4, 16);
+    const cone2 = new THREE.ConeGeometry(2.2, 3.8, 16);
+    const cone3 = new THREE.ConeGeometry(1.45, 3.0, 16);
+    const capGeo = new THREE.ConeGeometry(1.5, 1.1, 16);
 
     for (const t of trees) {
       const g = new THREE.Group();
