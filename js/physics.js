@@ -87,14 +87,14 @@ export class SkiPhysics {
 
   _getHeight(x, z) {
     if (this.mapsApi?.getTerrainHeight) {
-      return this.mapsApi.getTerrainHeight(x, z, this.mapId);
+      return this.mapsApi.getTerrainHeight(this.mapId, x, z);
     }
     return Math.max(0, 120 + z * 0.22);
   }
 
   _getNormal(x, z) {
     if (this.mapsApi?.getTerrainNormal) {
-      const n = this.mapsApi.getTerrainNormal(x, z, this.mapId);
+      const n = this.mapsApi.getTerrainNormal(this.mapId, x, z);
       if (n) {
         const len = Math.hypot(n.x, n.y, n.z) || 1;
         return { x: n.x / len, y: n.y / len, z: n.z / len };
@@ -115,7 +115,7 @@ export class SkiPhysics {
 
   _getSurface(x, z) {
     if (this.mapsApi?.getSurfaceType) {
-      return this.mapsApi.getSurfaceType(x, z, this.mapId) || 'groomed';
+      return this.mapsApi.getSurfaceType(this.mapId, x, z) || 'groomed';
     }
     return 'groomed';
   }
